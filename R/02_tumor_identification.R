@@ -191,12 +191,19 @@ Idents(obj) <- obj$major_celltype
 obj <- RenameIdents(obj, "Mesenchymal" = "Tumor", "Mononuclear" = "MNPs")
 obj <- SetIdent(obj, cells = colnames(mes)[mes$tumor.group == "Fibroblasts"],
                 value = "CAFs")
-obj$cell_type <- factor(Idents(obj))
+# fixed level order, so that the compartments keep the same colour everywhere
+obj$cell_type <- factor(as.character(Idents(obj)),
+                        levels = c("Tumor", "CAFs", "Endothelial", "Pericyte",
+                                   "MNPs", "Granulocytes", "B cells",
+                                   "CD4 T cells", "CD8 T cells"))
+stopifnot(!anyNA(obj$cell_type))
 table(obj$cell_type, obj$condition)
+
+# the tumour subcluster labels (T1-T9) and the signature scores are added to
+# this object by R/08_prepare_zenodo_objects.R, once scripts 03-04 have run
 
 cell.colors <- scPalette(length(levels(obj$cell_type)))
 names(cell.colors) <- levels(obj$cell_type)
-cell.colors["Unknown"] <- "grey70"
 saveRDS(cell.colors, file.path(objects.dir, "cell_colors.rds"))
 
 DimPlot(obj, reduction = "umap.unintegrated", group.by = "cell_type",

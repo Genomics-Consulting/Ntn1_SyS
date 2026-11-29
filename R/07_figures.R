@@ -37,9 +37,17 @@ suppressPackageStartupMessages({
 
 fig.dir <- "figures"
 obj.all <- readRDS(file.path(objects.dir, "all.cells_final.rds"))
-mes     <- readRDS(file.path(objects.dir, "mesenchymal_filtered.rds"))
 tumor   <- readRDS(file.path(objects.dir, "tumor_scores.rds"))
-cell.colors <- readRDS(file.path(objects.dir, "cell_colors.rds"))
+
+# the full mesenchymal object (tumour + CAFs, script 02) is only needed for
+# Sup. Fig. 5F-G; when starting from the deposited objects those two panels are
+# drawn on the malignant compartment alone (CAFs not shown)
+f.mes <- file.path(objects.dir, "mesenchymal_filtered.rds")
+mes <- if (file.exists(f.mes)) readRDS(f.mes) else NULL
+
+f.col <- file.path(objects.dir, "cell_colors.rds")
+cell.colors <- if (file.exists(f.col)) readRDS(f.col) else
+  setNames(scPalette(nlevels(obj.all$cell_type)), levels(obj.all$cell_type))
 
 
 # Figure 4E - cell types --------------------------------------------------
@@ -88,9 +96,14 @@ save.plot("FigS5H_Ntn1_Unc5b", width = 12, height = 6, subdir = fig.dir)
 
 # Supplementary Figure 5F-G - SyS score and ploidy ------------------------
 
-p.sys <- plot_density(mes, "Sys_Score", reduction = "umap.cca",
+mes.or.tumor <- if (is.null(mes)) tumor else mes
+if (is.null(mes))
+  message("mesenchymal_filtered.rds not available: Sup. Fig. 5F-G drawn on ",
+          "the malignant compartment only (CAFs excluded)")
+
+p.sys <- plot_density(mes.or.tumor, "Sys_Score", reduction = "umap.cca",
                       pal = "viridis") + ggtitle("SyS score")
-p.ck  <- DimPlot(mes, reduction = "umap.cca", group.by = "copykat.pred",
+p.ck  <- DimPlot(mes.or.tumor, reduction = "umap.cca", group.by = "copykat.pred",
                  cols = c(aneuploid = "red", diploid = "darkblue"),
                  na.value = "grey90") + ggtitle("CopyKAT")
 p.sys + p.ck

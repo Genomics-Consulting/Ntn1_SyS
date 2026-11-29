@@ -64,6 +64,25 @@ tumor.type.colors <- c(Mesenchymal = "#E41A1C", Epithelial = "#377EB8")
 
 source("R/helper.functions.R")
 
+#' Read the tumour-compartment object (entry point of script 04)
+#'
+#' Uses `data/objects/tumor_subclusters.rds` - written by script 03 or
+#' downloaded from Zenodo - and falls back to rebuilding it from the deposited
+#' all-cell object, which stores the mesenchymal-level UMAP of the malignant
+#' cells in `Misc()`.
+read.tumor.subclusters <- function() {
+  f.tumor <- file.path(objects.dir, "tumor_subclusters.rds")
+  if (file.exists(f.tumor)) return(readRDS(f.tumor))
+
+  f.all <- file.path(objects.dir, "all.cells_final.rds")
+  if (!file.exists(f.all))
+    stop("neither tumor_subclusters.rds nor all.cells_final.rds found in ",
+         objects.dir, " - run scripts 01-03 or download the deposited objects")
+  message("tumor_subclusters.rds not found: rebuilding the tumour object from ",
+          basename(f.all))
+  tumor.from.all.cells(readRDS(f.all))
+}
+
 # convenience wrapper: save the last ggplot as both png and pdf
 save.plot <- function(filename, plot = ggplot2::last_plot(),
                       width = 7, height = 7, dpi = 300, subdir = NULL) {

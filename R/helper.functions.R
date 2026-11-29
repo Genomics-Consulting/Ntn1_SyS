@@ -1,8 +1,6 @@
 # helper.functions.R ------------------------------------------------------
 #
 # Small set of functions used by the Ntn1_SyS scripts.
-# Only the functions actually needed to reproduce the manuscript figures are
-# kept here (the exploratory helpers of the working repository were removed).
 
 
 # colours -----------------------------------------------------------------
@@ -91,6 +89,33 @@ run.sctype <- function(obj, gs_positive, cluster_col = "seurat_clusters") {
 
   obj$ScType <- scores$type[match(clusters, scores$cluster)]
   obj
+}
+
+
+# deposited objects ------------------------------------------------------
+
+#' Rebuild the tumour-compartment object from the deposited all-cell object
+#'
+#' The malignant cells were clustered and embedded within the mesenchymal
+#' compartment; that embedding cannot be stored as a `DimReduc` of the
+#' all-cell object (a reduction must cover every cell), so it is kept in
+#' `Misc(obj, "tumor.umap.cca")`. This function extracts the malignant cells
+#' and re-attaches the embedding as the `umap.cca` reduction, giving an object
+#' equivalent to `tumor_subclusters.rds`.
+#'
+#' @param obj.all deposited all-cell Seurat object.
+tumor.from.all.cells <- function(obj.all) {
+  emb <- SeuratObject::Misc(obj.all, "tumor.umap.cca")
+  if (is.null(emb))
+    stop("the object does not carry Misc(obj, 'tumor.umap.cca')")
+  tumor <- subset(obj.all, cells = rownames(emb))
+  tumor[["umap.cca"]] <- SeuratObject::CreateDimReducObject(
+    embeddings = emb[colnames(tumor), , drop = FALSE],
+    key = "umapcca_", assay = SeuratObject::DefaultAssay(tumor))
+  tumor$tumor.clusters   <- droplevels(tumor$tumor.clusters)
+  tumor$major.tumor.type <- droplevels(tumor$major.tumor.type)
+  tumor$tumor.group      <- droplevels(tumor$tumor.group)
+  tumor
 }
 
 

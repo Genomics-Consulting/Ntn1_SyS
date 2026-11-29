@@ -42,6 +42,8 @@ tumor$tumor.clusters <- factor(Idents(tumor), levels = names(tumor.cluster.color
 tumor$major.tumor.type <- factor(
   ifelse(tumor$tumor.clusters == "T9", "Epithelial", "Mesenchymal"),
   levels = c("Epithelial", "Mesenchymal"))
+tumor$tumor.group     <- droplevels(tumor$tumor.group)   # Tumor / Epithelial
+tumor$seurat_clusters <- droplevels(factor(tumor$seurat_clusters))
 table(tumor$tumor.clusters, tumor$major.tumor.type)
 
 DimPlot(tumor, reduction = "umap.cca", group.by = "tumor.clusters",

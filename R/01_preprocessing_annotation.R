@@ -48,11 +48,10 @@ for (i in seq_along(h5.files)) {
 
 # 2. QC filtering ---------------------------------------------------------
 
-# mitochondrial and ribosomal content per cell
+# mitochondrial content per cell (the probe panel contains no ribosomal
+# probes, so a percent.ribo metric would be 0 for every cell)
 list.samples <- lapply(list.samples, PercentageFeatureSet,
                        pattern = "^mt-", col.name = "percent.mt")
-list.samples <- lapply(list.samples, PercentageFeatureSet,
-                       pattern = "^Rp[sl][[:digit:]]", col.name = "percent.ribo")
 
 # QC thresholds as reported in the Methods: 1000-8000 detected features per
 # cell and < 25% mitochondrial counts
@@ -174,6 +173,15 @@ obj <- RenameIdents(obj,
                     "30" = "Granulocytes")
 obj$major_celltype <- Idents(obj)
 table(obj$major_celltype, obj$sample)
+
+# clusters without a consistent annotation (mixed immune signals, no
+# distinctive markers) are removed before the reported analyses; the deposited
+# object contains the 23 remaining clusters / 66,923 cells
+obj <- subset(obj, idents = c("Other immune", "Unknown"), invert = TRUE)
+obj$major_celltype  <- droplevels(obj$major_celltype)
+obj$seurat_clusters <- droplevels(factor(obj$seurat_clusters))
+obj$ScType          <- factor(obj$ScType)
+dim(obj)
 
 cell.colors <- scPalette(length(levels(obj$major_celltype)))
 names(cell.colors) <- levels(obj$major_celltype)

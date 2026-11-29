@@ -31,9 +31,12 @@ obj <- readRDS(file.path(objects.dir, "all.cells_final.rds"))
 
 # 1. compartments and cell balancing --------------------------------------
 
-# unassigned clusters are not informative for communication inference
+# cell types are grouped into the five compartments of Fig. 5C; clusters
+# without a consistent annotation were already removed in script 01
 Idents(obj) <- obj$cell_type
-obj <- subset(obj, idents = c("Other immune", "Unknown"), invert = TRUE)
+drop.idents <- intersect(c("Other immune", "Unknown"), levels(Idents(obj)))
+if (length(drop.idents) > 0)
+  obj <- subset(obj, idents = drop.idents, invert = TRUE)
 
 obj <- RenameIdents(obj,
                     "MNPs"         = "Myeloid",
@@ -43,7 +46,9 @@ obj <- RenameIdents(obj,
                     "CD4 T cells"  = "Lymphoid",
                     "Endothelial"  = "Stromal",
                     "Pericyte"     = "Stromal")
-obj$cellchat.cat <- factor(Idents(obj))
+obj$cellchat.cat <- factor(as.character(Idents(obj)),
+                           levels = c("Tumor", "CAFs", "Stromal",
+                                      "Myeloid", "Lymphoid"))
 table(obj$cellchat.cat, obj$sample)
 
 sc <- downsample.by.celltype(obj,
@@ -97,31 +102,39 @@ gg1 <- compareInteractions(cellchat, show.legend = FALSE, group = c(1, 2),
 gg2 <- compareInteractions(cellchat, show.legend = FALSE, group = c(1, 2),
                            measure = "weight", size.text = 14,
                            title.name = "Interaction Strength")
-gg1 + gg2
-save.plot("interactions_count_strength", width = 8, height = 4,
-          subdir = "cellchat")
+save.plot("interactions_count_strength", plot = gg1 + gg2,
+          width = 8, height = 4, subdir = "cellchat")
 
 ## differential interaction strength (Fig. 5C)
-# red = stronger in NP137, blue = weaker in NP137 (second vs first dataset)
-pdf(file.path(cc.dir, "differential_chord_weight.pdf"), width = 7, height = 6)
-par(mfrow = c(1, 1), xpd = TRUE)
-netVisual_diffInteraction(cellchat, weight.scale = TRUE, measure = "weight",
-                          comparison = c(1, 2))
-legend("topright", inset = c(0.13, 0), y.intersp = 1.8,
-       legend = c("Stronger in NP137", "Weaker in NP137"),
-       col = c("#b2182b", "#2166ac"), pch = 15, pt.cex = 2, bty = "n")
-dev.off()
-
-pdf(file.path(cc.dir, "differential_chord_count.pdf"), width = 7, height = 6)
-par(mfrow = c(1, 1), xpd = TRUE)
-netVisual_diffInteraction(cellchat, weight.scale = TRUE, measure = "count",
-                          comparison = c(1, 2))
-dev.off()
+# chord diagrams are base-graphics plots: they are written directly to a pdf
+# device. Red edges = stronger in NP137, blue edges = weaker in NP137
+# (second vs first dataset of the merged object).
+save.diff.chord <- function(file, measure, add.legend = FALSE) {
+  pdf(file, width = 7, height = 6)
+  on.exit(dev.off(), add = TRUE)
+  par(mfrow = c(1, 1), xpd = TRUE)
+  netVisual_diffInteraction(cellchat, weight.scale = TRUE, measure = measure,
+                            comparison = c(1, 2))
+  if (add.legend) {
+    # the legend is optional: CellChat may close the plot region itself,
+    # depending on the version, and the chord diagram is then self-explanatory
+    try(legend("bottomleft", inset = c(0, 0), y.intersp = 1.4,
+               legend = c("Stronger in NP137", "Weaker in NP137"),
+               col = c("#b2182b", "#2166ac"), pch = 15, pt.cex = 2, bty = "n"),
+        silent = TRUE)
+  }
+  invisible(file)
+}
+save.diff.chord(file.path(cc.dir, "differential_chord_weight.pdf"),
+                measure = "weight", add.legend = TRUE)
+save.diff.chord(file.path(cc.dir, "differential_chord_count.pdf"),
+                measure = "count")
 
 ## heatmaps of the same comparison (quality control)
+h1 <- netVisual_heatmap(cellchat, measure = "count", comparison = c(1, 2))
+h2 <- netVisual_heatmap(cellchat, measure = "weight", comparison = c(1, 2))
 pdf(file.path(cc.dir, "differential_heatmaps.pdf"), width = 10, height = 5)
-print(netVisual_heatmap(cellchat, measure = "count", comparison = c(1, 2)) +
-      netVisual_heatmap(cellchat, measure = "weight", comparison = c(1, 2)))
+print(h1 + h2)
 dev.off()
 
 

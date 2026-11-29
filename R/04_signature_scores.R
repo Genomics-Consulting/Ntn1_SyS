@@ -15,7 +15,14 @@
 #           Sup. Fig. 6A (three scoring methods),
 #           Sup. Fig. 6C (scores per tumour subcluster).
 #
-# Input   : data/objects/tumor_subclusters.rds   (script 03)
+# Entry point when starting from the deposited objects: this script runs on
+# `tumor_subclusters.rds` (Zenodo) and, if only the all-cell object is
+# available, rebuilds the tumour object from it (see read.tumor.subclusters).
+# The UCell scores shipped with the deposited object - the ones reported in the
+# manuscript - are kept as they are; set RECOMPUTE_UCELL to TRUE to recompute
+# them from the MSigDB version currently installed.
+#
+# Input   : data/objects/tumor_subclusters.rds   (script 03 or Zenodo)
 # Output  : data/objects/tumor_scores.rds
 
 source("R/00_config.R")
@@ -31,10 +38,13 @@ suppressPackageStartupMessages({
   library(msigdbr)
 })
 
-tumor <- readRDS(file.path(objects.dir, "tumor_subclusters.rds"))
+tumor <- read.tumor.subclusters()
 DefaultAssay(tumor) <- "RNA"
 
 out.subdir <- "signatures"
+
+# recompute the published UCell scores only if they are not already stored
+RECOMPUTE_UCELL <- !all(c("EMT_UCell", "MSC_UCell") %in% colnames(tumor[[]]))
 
 
 # 1. signature definitions ------------------------------------------------
@@ -63,8 +73,12 @@ lapply(list.signatures, length)
 # 2. scoring --------------------------------------------------------------
 
 ## UCell (signed signatures, used for the main figures)
-tumor <- AddModuleScore_UCell(tumor, features = list.signatures,
-                              name = "_UCell", ncores = N_CORES)
+if (RECOMPUTE_UCELL) {
+  tumor <- AddModuleScore_UCell(tumor, features = list.signatures,
+                                name = "_UCell", ncores = N_CORES)
+} else {
+  message("EMT_UCell / MSC_UCell already present: keeping the deposited scores")
+}
 
 ## Seurat AddModuleScore (positive markers only)
 tumor <- AddModuleScore(tumor, features = list(EMT = emt$EMT),
